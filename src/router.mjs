@@ -231,6 +231,13 @@ async function 改派到有额度的站点(cfg, 站点, 模型) {
 }
 
 /**
+ * Models that must never be routed to another WorkBuddy site.
+ */
+export function isPinnedSiteModel(site, model) {
+  return site === 'intl-work' && model === 'hy4flash-free';
+}
+
+/**
  * 解析请求里的模型 → { site, model, requested, fallback? }。
  *
  * 外层做两件事：
@@ -242,13 +249,18 @@ async function 改派到有额度的站点(cfg, 站点, 模型) {
 export async function resolveTarget(cfg, requestedModel) {
   let target = await resolveTargetInner(cfg, requestedModel);
 
-  const 改派站点 = await 改派到有额度的站点(cfg, target.site, target.model);
-  if (改派站点) {
-    warn(
-      `[${target.site}] 该站点当前没有可用账号，直接改派到 ${改派站点}（模型 ${target.model}）`
-      + `，不再先撞一次失败`,
-    );
-    target = { ...target, site: 改派站点, fallback: await computeFallback(cfg, 改派站点, target.model) };
+  if (isPinnedSiteModel(target.site, target.model)) {
+    // Never redirect this model to another site.
+    target = { ...target, fallback: null };
+  } else {
+    const 改派站点 = await 改派到有额度的站点(cfg, target.site, target.model);
+    if (改派站点) {
+      warn(
+        `[${target.site}] 该站点当前没有可用账号，直接改派到 ${改派站点}（模型 ${target.model}）`
+        + `，不再先撞一次失败`,
+      );
+      target = { ...target, site: 改派站点, fallback: await computeFallback(cfg, 改派站点, target.model) };
+    }
   }
 
   try {

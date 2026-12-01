@@ -5,7 +5,7 @@
 // 已抽成纯函数 rankSiteCandidates，在文件末尾单独覆盖。
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveTarget, rankSiteCandidates, pickSiteWithAccounts } from '../src/router.mjs';
+import { resolveTarget, rankSiteCandidates, pickSiteWithAccounts, isPinnedSiteModel } from '../src/router.mjs';
 
 function mkCfg(over = {}) {
   return {
@@ -281,5 +281,33 @@ describe('pickSiteWithAccounts：额度感知改派', () => {
 
   test('空候选返回 null', () => {
     assert.equal(pickSiteWithAccounts([], 'a'), null);
+  });
+});
+
+describe('hy4flash-free pinned route', () => {
+  test('only intl-work/hy4flash-free is pinned', () => {
+    assert.equal(isPinnedSiteModel('intl-work', 'hy4flash-free'), true);
+    assert.equal(isPinnedSiteModel('intl-cli', 'hy4flash-free'), false);
+    assert.equal(isPinnedSiteModel('cn-cli', 'hy4flash-free'), false);
+    assert.equal(isPinnedSiteModel('intl-work', 'hy3'), false);
+  });
+
+  test('alias and explicit route disable cross-site fallback', async () => {
+    const cfg = mkCfg({
+      modelAliases: {
+        'hy4flash-free': 'intl-work/hy4flash-free',
+      },
+    });
+
+    for (const requested of [
+      'hy4flash-free',
+      'intl-work/hy4flash-free',
+    ]) {
+      const r = await resolveTarget(cfg, requested);
+
+      assert.equal(r.site, 'intl-work');
+      assert.equal(r.model, 'hy4flash-free');
+      assert.equal(r.fallback, null);
+    }
   });
 });
